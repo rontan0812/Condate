@@ -1,0 +1,79 @@
+
+/* VOICE: 気楽で、やさしい。疲れた帰り道に1秒で読める。
+   IDEA: 帰り道の「分岐の案内標識」。3枚の青い標識板が今夜の行き先を指す。
+   PICTURE: 支柱に3枚の矢印型の標識板（0円／＋◯円／外で食べる）。決まった行き先だけ夕焼け色。
+   COLOUR and TYPE: 案内標識の青と白、夕焼けのコーラルを1色。M PLUS Rounded 1c。
+   LAYOUT: スマホ1列。上に今日の数字、真ん中に標識、下に固定タブ。 */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f7fb,#0f141b);--card:light-dark(#ffffff,#18202b);--ink:light-dark(#14202e,#e9eff6);
+  --sub:light-dark(#5b6b7d,#9fb0c2);--line:light-dark(#dbe3ec,#2a3644);
+  --sign:light-dark(#0b5cad,#2f7fd0);--sign2:light-dark(#08498a,#215f9e);--signink:#fff;
+  --sun:light-dark(#f2643c,#ff8160);--sunbg:light-dark(#fff1ec,#3a2019);--ok:light-dark(#1f7a4a,#5fcf8f);--warn:light-dark(#b4421f,#ff9a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",system-ui,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:0 auto;padding:14px 16px 110px}
+h1{font-size:30px;line-height:1.1;margin:6px 0 2px;font-weight:800;text-wrap:balance}
+h2{font-size:20px;margin:22px 0 8px;font-weight:800}
+.muted{color:var(--sub);font-size:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.date{color:var(--sub);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 14px}
+.stat b{display:block;font-size:24px;font-weight:800;white-space:nowrap}
+.stat span{font-size:13px;color:var(--sub)}
+.banner{background:var(--sunbg);color:var(--ink);border-radius:14px;padding:10px 14px;margin:8px 0;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin:10px 0}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.primary{background:var(--sign);color:#fff;border-color:transparent;font-weight:700}
+.sunbtn{background:var(--sun);color:#fff;border-color:transparent;font-weight:700}
+.link{border:0;background:none;color:var(--sign);text-decoration:underline;padding:0 4px;min-height:36px}
+input{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;width:100%}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:40px;border-radius:20px;padding:0 12px;font-size:15px}
+.chip.on{background:var(--sign);color:#fff;border-color:transparent}
+/* 標識 */
+.post{position:relative;padding-left:26px;margin:14px 0 6px}
+.post::before{content:"";position:absolute;left:8px;top:-6px;bottom:-14px;width:10px;border-radius:5px;background:linear-gradient(90deg,#9aa7b5,#c9d2dc 45%,#7d8a98)}
+.plate{position:relative;display:block;width:100%;text-align:left;border:0;margin:0 0 12px;padding:12px 44px 12px 16px;min-height:84px;
+  background:linear-gradient(180deg,var(--sign),var(--sign2));color:var(--signink);border-radius:10px;
+  clip-path:polygon(0 0,calc(100% - 30px) 0,100% 50%,calc(100% - 30px) 100%,0 100%);box-shadow:inset 0 0 0 3px rgba(255,255,255,.85)}
+.plate .p{font-size:28px;font-weight:800;line-height:1.1;white-space:nowrap}
+.plate .n{font-size:17px;font-weight:700}
+.plate .s{font-size:13px;opacity:.92}
+.plate.chosen{background:linear-gradient(180deg,var(--sun),#d94e2a)}
+.plate.dim{opacity:.38}
+.plate[disabled]{opacity:.45;cursor:default}
+.seed{display:inline-block;background:#fff;color:var(--sign2);border-radius:8px;padding:0 6px;font-size:12px;font-weight:800;margin-left:6px;vertical-align:2px}
+.plate.chosen .seed{color:#c2441f}
+.auto{font-size:14px;color:var(--sub);margin:2px 0 0 26px}
+@media (prefers-reduced-motion:no-preference){.plate{transition:transform .15s}.plate:active{transform:translateX(6px)}}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.list li:last-child{border-bottom:0}
+.left{display:flex;flex-direction:column}
+.ctl{display:flex;gap:6px;align-items:center;flex:none}.ctl .bar{width:56px}.ctl button{padding:0 10px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;width:90px}
+.bar i{display:block;height:100%;background:var(--ok)}
+.bar i.lo{background:var(--sun)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.big{font-size:40px;font-weight:800;line-height:1.05;white-space:nowrap}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;border-radius:0;background:none;min-height:60px;font-size:14px;color:var(--sub);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav button.on{color:var(--sign);font-weight:800}
+nav svg{width:22px;height:22px}
+.sheet{position:fixed;inset:0;background:rgba(10,16,24,.5);display:flex;align-items:flex-end;justify-content:center;z-index:9}
+.sheet>div{background:var(--card);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.steps{margin:6px 0 0;padding-left:20px}
+.note{font-size:13px;color:var(--sub);margin-top:6px}
+.who{font-weight:800;color:var(--sun)}
+.empty{color:var(--sub);text-align:center;padding:18px 0}
+
+.auth{max-width:420px;margin:40px auto;padding:0 16px}
+.auth h1{margin-bottom:8px}
+.auth label{display:block;margin:10px 0}
+.err{color:var(--warn);font-size:14px;margin-top:8px}

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b5cad">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="分かれ道">
+<title>帰り道の分かれ道</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="supabase.min.js"></script>
+</head>
+<body>
+<main id="app" class="auth"><p class="muted">読み込み中…</p></main>
+<nav id="nav"></nav>
+<div id="sheet"></div>
+<script type="module">
+import { start } from "./core.js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+
+const app = document.getElementById("app");
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const JOIN = "wakaremichi.join";
+const getJoin = () => { try { return localStorage.getItem(JOIN); } catch (e) { return null; } };
+const clearJoin = () => { try { localStorage.removeItem(JOIN); } catch (e) {} };
+
+// 招待リンク（?join=コード）で開いたら、コードを覚えておく
+const j = new URLSearchParams(location.search).get("join");
+if (j) { try { localStorage.setItem(JOIN, j.toUpperCase()); } catch (e) {} history.replaceState(null, "", location.pathname); }
+
+if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  app.innerHTML = `<h1>設定がまだです</h1><p class="muted">config.js に Supabase の URL と anon public key を入れてください。</p>`;
+} else {
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  let stop = null, current = null, busy = false;
+
+  function makeStore(h) {
+    let ch = null;
+    return {
+      async load() {
+        const { data, error } = await sb.from("docs").select("key,data").eq("household_id", h);
+        if (error) throw error;
+        return Object.fromEntries((data || []).map((r) => [r.key, r.data]));
+      },
+      async save(key, value) {
+        const { error } = await sb.from("docs").upsert({ household_id: h, key, data: value, updated_at: new Date().toISOString() });
+        if (error) throw error;
+      },
+      subscribe(cb) {
+        ch = sb.channel("docs-" + h)
+          .on("postgres_changes", { event: "*", schema: "public", table: "docs", filter: "household_id=eq." + h }, (p) => p.new && cb(p.new.key, p.new.data))
+          .subscribe();
+      },
+      unsubscribe() { if (ch) sb.removeChannel(ch); },
+    };
+  }
+
+  async function route(session) {
+    const uid = session?.user?.id || null;
+    if (uid === current && (stop || busy)) return;
+    if (current && uid !== current) return location.reload(); // ログアウトや別の人のログイン
+    busy = true;
+    try { await route2(session, uid); } finally { busy = false; }
+  }
+  async function route2(session, uid) {
+    if (stop) { stop(); stop = null; document.getElementById("nav").innerHTML = ""; }
+    current = uid;
+    if (!session) return renderAuth();
+    const { data } = await sb.from("members").select("household_id,slot,households(invite_code)").eq("user_id", uid).maybeSingle();
+    if (data) return open({ household_id: data.household_id, slot: data.slot, invite_code: data.households?.invite_code || "" });
+    const code = getJoin();
+    if (code) {
+      const { data: r, error } = await sb.rpc("join_household", { code });
+      clearJoin();
+      if (!error) return open({ household_id: r.household_id, slot: r.slot, invite_code: r.invite_code });
+      return renderHouse(error.message.includes("full") ? "この家はもう2人います" : "招待コードが見つかりませんでした");
+    }
+    renderHouse("");
+  }
+
+  async function open(m) {
+    app.className = "";
+    stop = await start({ store: makeStore(m.household_id), slot: m.slot, invite: m.invite_code, signOut: () => sb.auth.signOut() });
+  }
+
+  function renderAuth(mode = getJoin() ? "up" : "in", msg = "") {
+    app.className = "auth";
+    app.innerHTML = `<h1>帰り道の分かれ道</h1><p class="muted">夕方、今夜のごはんを3択で決めるアプリ。</p>
+      ${getJoin() ? `<p class="banner">招待されています。登録すると、相手と同じ家に入ります。</p>` : ""}
+      <form class="card" id="af">
+        <label>メール<input type="email" id="em" required autocomplete="email"></label>
+        <label>パスワード（6文字以上）<input type="password" id="pw" required minlength="6" autocomplete="${mode === "in" ? "current-password" : "new-password"}"></label>
+        <button class="primary" style="width:100%;margin-top:8px">${mode === "in" ? "ログイン" : "登録する"}</button>
+        ${msg ? `<p class="err">${esc(msg)}</p>` : ""}
+      </form>
+      <button class="link" id="sw">${mode === "in" ? "はじめての人は登録" : "登録済みの人はログイン"}</button>`;
+    document.getElementById("sw").onclick = () => renderAuth(mode === "in" ? "up" : "in");
+    document.getElementById("af").onsubmit = async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("em").value, password = document.getElementById("pw").value;
+      const { data, error } = mode === "in" ? await sb.auth.signInWithPassword({ email, password }) : await sb.auth.signUp({ email, password });
+      if (error) return renderAuth(mode, error.message.includes("Invalid login") ? "メールかパスワードが違います" : error.message);
+      if (mode === "up" && !data.session) renderAuth("in", "確認メールを送りました。メールのリンクを開いてから、ログインしてください。");
+    };
+  }
+
+  function renderHouse(msg) {
+    app.className = "auth";
+    app.innerHTML = `<h1>家をつくる</h1>
+      <div class="card"><p class="muted">はじめて使う人、または1人で使う人。</p><button class="primary" id="mk" style="width:100%">新しく始める</button></div>
+      <form class="card" id="jf"><p class="muted">相手から招待コードをもらった人。</p><input id="cd" placeholder="例: K7M2QX" autocapitalize="characters"><button style="width:100%;margin-top:8px">コードで入る</button></form>
+      ${msg ? `<p class="err">${esc(msg)}</p>` : ""}<button class="link" id="lo">ログアウト</button>`;
+    document.getElementById("mk").onclick = async () => {
+      const { data, error } = await sb.rpc("create_household");
+      if (error) return renderHouse(error.message);
+      open({ household_id: data.household_id, slot: 0, invite_code: data.invite_code });
+    };
+    document.getElementById("jf").onsubmit = async (e) => {
+      e.preventDefault();
+      const { data, error } = await sb.rpc("join_household", { code: document.getElementById("cd").value.trim().toUpperCase() });
+      if (error) return renderHouse(error.message.includes("full") ? "この家はもう2人います" : "招待コードが見つかりません");
+      open({ household_id: data.household_id, slot: data.slot, invite_code: data.invite_code });
+    };
+    document.getElementById("lo").onclick = () => sb.auth.signOut();
+  }
+
+  sb.auth.onAuthStateChange((_e, s) => { setTimeout(() => route(s), 0); });
+}
+</script>
+</body>
+</html>
