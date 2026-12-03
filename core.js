@@ -39,7 +39,7 @@ const S = {
   days:{map:{}}, money:{entries:[],treats:[],borrowed:0}
 };
 const UI = {tab:"tonight", alt:0, focus:[], me:null};
-let ctx={invite:"",signOut:()=>{}};
+let ctx={invite:"",signOut:()=>{},local:false};
 const DOCS=["house","fridge","shop","days","money"];
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const yen=n=>Math.round(n).toLocaleString("ja-JP")+"円";
@@ -264,11 +264,27 @@ function bindInvite(){
 }
 async function copyText(v,btn){try{await navigator.clipboard.writeText(v);btn.textContent="コピーしました";}catch(e){toast("コピーできませんでした。リンク: "+v);}}
 
+function backupCard(){return `<div class="card"><b>データの控え</b><p class="muted">${ctx.local?"機種変更やブラウザのデータ消去に備えて、ときどき書き出してメモなどに貼っておくと安心です。":"このスマホだけで使っていたデータを、ここに読み込んで移すこともできます。"}</p>
+  <div class="grid2"><button id="bkout">書き出す</button><button id="bkin">読み込む</button></div></div>`;}
+function bindBackup(){
+  const o=$("#bkout"),i=$("#bkin");
+  if(o)o.onclick=()=>{const v=JSON.stringify({app:"wakaremichi",v:1,data:Object.fromEntries(DOCS.map(k=>[k,S[k]]))});
+    sheet(`<h2>書き出したデータ</h2><p class="muted">「コピー」を押して、メモなどに貼って保存してください。</p><textarea id="bkt" readonly style="width:100%;height:160px;font-size:12px">${esc(v)}</textarea><button class="primary" id="bkc" style="margin-top:8px;width:100%">コピー</button>`);
+    $("#bkc").onclick=()=>copyText(v,$("#bkc"));};
+  if(i)i.onclick=()=>{sheet(`<h2>データを読み込む</h2><p class="muted">書き出したデータを貼り付けてください。今のデータは置き換わります。</p><textarea id="bki" style="width:100%;height:160px;font-size:12px"></textarea><button class="primary" id="bkgo" style="margin-top:8px;width:100%">読み込む</button><p class="err" id="bkerr"></p>`);
+    $("#bkgo").onclick=()=>{let j;try{j=JSON.parse($("#bki").value);}catch(e){$("#bkerr").textContent="読み込めませんでした。全部貼れているか確かめてください。";return;}
+      const d=j&&j.app==="wakaremichi"&&j.data;if(!d||!d.house){$("#bkerr").textContent="このアプリのデータではないようです。";return;}
+      for(const k of DOCS)if(d[k]&&typeof d[k]==="object")S[k]=d[k];
+      if(ctx.local)S.house.mode=1;
+      if(!ctx.local&&S.house.members&&S.house.members.length<2)S.house.members.push({name:"",uid:""});
+      for(const k of DOCS)save(k);closeSheet();UI.tab="tonight";render();toast("読み込みました。");};};
+}
+
 /* ---------- 最初の設定（約10分） ---------- */
 function renderSetup(step){
   const H=S.house;let h="";
-  if(step===0)h=`${H.setup?`<div class="row" style="justify-content:flex-end"><button class="link" id="logout">ログアウト</button></div>${H.mode===2?inviteCard():""}`:""}<h1>はじめに</h1><p class="muted">4つだけ。あとから設定で変えられます。</p><h2>1. 何人で使う？</h2>
-   <div class="grid2"><button class="${H.mode===1?"primary":""}" data-mode="1">1人</button><button class="${H.mode===2?"primary":""}" data-mode="2">2人</button></div>
+  if(step===0)h=`${H.setup?`<div class="row" style="justify-content:space-between"><span class="muted">${ctx.local?"このスマホだけに保存中":""}</span><button class="link" id="logout">${ctx.local?"アカウントで使う（2人で共有）":"ログアウト"}</button></div>${H.mode===2&&!ctx.local?inviteCard():""}${backupCard()}`:""}<h1>はじめに</h1><p class="muted">4つだけ。あとから設定で変えられます。</p><h2>1. 何人で使う？</h2>
+   <div class="grid2"><button class="${H.mode===1?"primary":""}" data-mode="1">1人</button><button class="${H.mode===2?"primary":""}" data-mode="2" ${ctx.local?"disabled":""}>2人</button></div>${ctx.local?`<p class="note">2人で使うには、アカウントを登録して使います（設定の「アカウントで使う」から）。</p>`:""}
    <div style="margin-top:10px">${(H.mode===1?[0]:[0,1]).map(i=>`<label>${H.mode===1?"呼び名":i===0?"1人目の呼び名":"2人目の呼び名"}<input data-name="${i}" value="${esc(H.members[i].name)}" placeholder="${i===0?"例: りゅう":"例: みき"}"></label>`).join("")}</div>`;
   if(step===1)h=`<h2>2. 固定費と支払い日</h2><p class="muted">ざっくりでOK。支払い日の前日に知らせます。</p>${H.fixed.map((f,i)=>`<div class="grid2" style="margin-bottom:8px"><label>${esc(f.name)}（円）<input inputmode="numeric" data-fa="${i}" value="${f.amount||""}"></label><label>毎月の日<input inputmode="numeric" data-fd="${i}" value="${f.day}"></label></div>`).join("")}`;
   if(step===2){const fixed=H.fixed.reduce((a,f)=>a+(+f.amount||0),0);const sug=H.income>fixed?Math.round((H.income-fixed)*0.3/1000)*1000:(H.mode===1?25000:40000);
@@ -285,6 +301,7 @@ function renderSetup(step){
     if($("#inc"))H.income=parseInt($("#inc").value)||0;if($("#fd"))H.food=parseInt($("#fd").value)||H.food;if($("#gd"))H.goods=parseInt($("#gd").value)||H.goods;if($("#eat"))H.eat=parseInt($("#eat").value)||H.eat;};
   document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{grab();H.mode=+b.dataset.mode;if(!H.setup){H.food=H.mode===1?25000:40000;H.eat=H.mode===1?800:1500;H.goods=H.mode===1?3000:5000;}renderSetup(0);});
   if($("#logout"))$("#logout").onclick=()=>ctx.signOut();
+  bindBackup();
   bindInvite();
   if($("#back"))$("#back").onclick=()=>{grab();renderSetup(step-1);};
   $("#next").onclick=()=>{grab();if(step<3)return renderSetup(step+1);H.setup=true;save("house");UI.tab="tonight";render();};
@@ -293,8 +310,9 @@ function renderSetup(step){
 /* ---------- 起動 ---------- */
 let iv=null;
 export async function start(opts){
-  store=opts.store;ctx={invite:opts.invite,signOut:opts.signOut};UI.me=opts.slot;
+  store=opts.store;ctx={invite:opts.invite||"",signOut:opts.signOut,local:!!opts.local};UI.me=opts.slot;
   const docs=await store.load();for(const k of DOCS)if(docs[k]&&Object.keys(docs[k]).length)S[k]=docs[k];
+  if(ctx.local&&S.house.mode!==1){S.house.mode=1;if(!S.house.setup){S.house.food=25000;S.house.eat=800;S.house.goods=3000;}}
   if(S.house.mode===1)UI.me=0;
   render();
   store.subscribe((k,v)=>{if(DOCS.includes(k)&&v){S[k]=v;if(!$("#sheet").innerHTML)render();}});

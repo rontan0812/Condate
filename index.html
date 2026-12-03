@@ -28,13 +28,39 @@ const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const JOIN = "wakaremichi.join";
 const getJoin = () => { try { return localStorage.getItem(JOIN); } catch (e) { return null; } };
 const clearJoin = () => { try { localStorage.removeItem(JOIN); } catch (e) {} };
+const LOCAL = "wakaremichi.local", DATA = "wakaremichi.data";
+const isLocal = () => { try { return localStorage.getItem(LOCAL) === "1"; } catch (e) { return false; } };
+
+// このスマホだけに保存する（1人用・登録なし）
+function localStore() {
+  return {
+    async load() { try { return JSON.parse(localStorage.getItem(DATA) || "{}"); } catch (e) { return {}; } },
+    async save(key, value) {
+      const all = await this.load(); all[key] = value;
+      try { localStorage.setItem(DATA, JSON.stringify(all)); } catch (e) { throw e; }
+    },
+    subscribe() {},
+  };
+}
+async function openLocal() {
+  try { localStorage.setItem(LOCAL, "1"); } catch (e) {}
+  app.className = "";
+  await start({ store: localStore(), slot: 0, invite: "", local: true,
+    signOut: () => { try { localStorage.removeItem(LOCAL); } catch (e) {} location.reload(); } });
+}
+function localButton(main = false) {
+  return `<div class="card"><p class="muted">1人で使うなら、登録しなくても使えます。データはこのスマホの中だけに保存されます。</p><button id="solo" class="${main ? "primary" : ""}" style="width:100%">登録せずに1人で使う（このスマホだけ）</button></div>`;
+}
 
 // 招待リンク（?join=コード）で開いたら、コードを覚えておく
 const j = new URLSearchParams(location.search).get("join");
 if (j) { try { localStorage.setItem(JOIN, j.toUpperCase()); } catch (e) {} history.replaceState(null, "", location.pathname); }
 
-if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-  app.innerHTML = `<h1>設定がまだです</h1><p class="muted">config.js に Supabase の URL と anon public key を入れてください。</p>`;
+if (isLocal()) {
+  openLocal();
+} else if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  app.innerHTML = `<h1>帰り道の分かれ道</h1><p class="muted">夕方、今夜のごはんを3択で決めるアプリ。</p>${localButton(true)}<p class="note">2人で共有して使う準備（Supabase）はまだです。</p>`;
+  document.getElementById("solo").onclick = openLocal;
 } else {
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   let stop = null, current = null, busy = false;
@@ -98,7 +124,9 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
         <button class="primary" style="width:100%;margin-top:8px">${mode === "in" ? "ログイン" : "登録する"}</button>
         ${msg ? `<p class="err">${esc(msg)}</p>` : ""}
       </form>
-      <button class="link" id="sw">${mode === "in" ? "はじめての人は登録" : "登録済みの人はログイン"}</button>`;
+      <button class="link" id="sw">${mode === "in" ? "はじめての人は登録" : "登録済みの人はログイン"}</button>
+      ${getJoin() ? "" : localButton()}`;
+    if (document.getElementById("solo")) document.getElementById("solo").onclick = openLocal;
     document.getElementById("sw").onclick = () => renderAuth(mode === "in" ? "up" : "in");
     document.getElementById("af").onsubmit = async (e) => {
       e.preventDefault();
