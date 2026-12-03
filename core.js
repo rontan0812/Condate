@@ -283,28 +283,28 @@ function bindBackup(){
 /* ---------- 最初の設定（約10分） ---------- */
 function renderSetup(step){
   const H=S.house;let h="";
-  if(step===0)h=`${H.setup?`<div class="row" style="justify-content:space-between"><span class="muted">${ctx.local?"このスマホだけに保存中":""}</span><button class="link" id="logout">${ctx.local?"アカウントで使う（2人で共有）":"ログアウト"}</button></div>${H.mode===2&&!ctx.local?inviteCard():""}${backupCard()}`:""}<h1>はじめに</h1><p class="muted">4つだけ。あとから設定で変えられます。</p><h2>1. 何人で使う？</h2>
+  if(step===0)h=`${H.setup?`<div class="row" style="justify-content:space-between"><span class="muted">${ctx.local?"このスマホだけに保存中":""}</span><button class="link" id="logout">${ctx.local?"アカウントで使う（2人で共有）":"ログアウト"}</button></div>${H.mode===2&&!ctx.local?inviteCard():""}${backupCard()}`:""}<h1>はじめに</h1><p class="muted">3つだけ。あとから設定で変えられます。</p><h2>1. 何人で使う？</h2>
    <div class="grid2"><button class="${H.mode===1?"primary":""}" data-mode="1">1人</button><button class="${H.mode===2?"primary":""}" data-mode="2" ${ctx.local?"disabled":""}>2人</button></div>${ctx.local?`<p class="note">2人で使うには、アカウントを登録して使います（設定の「アカウントで使う」から）。</p>`:""}
    <div style="margin-top:10px">${(H.mode===1?[0]:[0,1]).map(i=>`<label>${H.mode===1?"呼び名":i===0?"1人目の呼び名":"2人目の呼び名"}<input data-name="${i}" value="${esc(H.members[i].name)}" placeholder="${i===0?"例: りゅう":"例: みき"}"></label>`).join("")}</div>`;
-  if(step===1)h=`<h2>2. 固定費と支払い日</h2><p class="muted">ざっくりでOK。支払い日の前日に知らせます。</p>${H.fixed.map((f,i)=>`<div class="grid2" style="margin-bottom:8px"><label>${esc(f.name)}（円）<input inputmode="numeric" data-fa="${i}" value="${f.amount||""}"></label><label>毎月の日<input inputmode="numeric" data-fd="${i}" value="${f.day}"></label></div>`).join("")}`;
-  if(step===2){const fixed=H.fixed.reduce((a,f)=>a+(+f.amount||0),0);const sug=H.income>fixed?Math.round((H.income-fixed)*0.3/1000)*1000:(H.mode===1?25000:40000);
-   h=`<h2>3. 手取りと食費</h2><label>${H.mode===1?"":"2人の"}手取り（月・ざっくり）<input inputmode="numeric" id="inc" value="${H.income||""}"></label>
-   <p class="note">食費の案：${yen(sug)}（固定費を引いた残りの3割。目安なので${H.mode===1?"自分で":"2人で"}決めてください）</p>
-   <div class="grid2"><label>月の食費<input inputmode="numeric" id="fd" value="${H.food}"></label><label>月の日用品<input inputmode="numeric" id="gd" value="${H.goods}"></label></div>`;}
-  if(step===3)h=`<h2>4. 外で食べる1回の目安</h2><label>円<input inputmode="numeric" id="eat" value="${H.eat}"></label>
-   <p class="note">通知はありません。夕方に開いて「今夜どうする？」を見てください。ホーム画面に追加しておくと開きやすいです。</p>${H.mode===2?`${inviteCard()}`:""}`;
-  h+=`<div class="row" style="margin-top:16px">${step>0?`<button id="back">戻る</button>`:""}<button class="primary" id="next" style="flex:1">${step<3?"次へ":"はじめる"}</button></div><p class="note">${step+1} / 4</p>`;
+  if(step===1)h=`<h2>2. 食費の予算</h2><p class="muted">ざっくりでOK。あとから設定で変えられます。</p>
+   <div class="grid2"><label>月の食費（円）<input inputmode="numeric" id="fd" value="${H.food}"></label><label>月の日用品（円）<input inputmode="numeric" id="gd" value="${H.goods}"></label></div>
+   <label style="display:block;margin-top:8px">外で食べる1回の目安（円）<input inputmode="numeric" id="eat" value="${H.eat}"></label>
+   <p class="note" id="perday">1日あたり ${yen(H.food/30)} くらいが目安になります。</p>`;
+  if(step===2)h=`<h2>3. 支払い日のお知らせ（なくてもOK）</h2><p class="muted">家賃などを入れておくと、支払い日の前日に「あしたは家賃の日」と出ます。いらなければ空のままで。</p>${H.fixed.map((f,i)=>`<div class="grid2" style="margin-bottom:8px"><label>${esc(f.name)}（円）<input inputmode="numeric" data-fa="${i}" value="${f.amount||""}"></label><label>毎月の日<input inputmode="numeric" data-fd="${i}" value="${f.day}"></label></div>`).join("")}
+   <p class="note">通知はありません。夕方に開いて「今夜どうする？」を見てください。ホーム画面に追加しておくと開きやすいです。</p>${H.mode===2&&!ctx.local?inviteCard():""}`;
+  h+=`<div class="row" style="margin-top:16px">${step>0?`<button id="back">戻る</button>`:""}<button class="primary" id="next" style="flex:1">${step<2?"次へ":"はじめる"}</button></div><p class="note">${step+1} / 3</p>`;
   $("#app").innerHTML=h;
   const grab=()=>{document.querySelectorAll("[data-name]").forEach(i=>H.members[+i.dataset.name].name=i.value.trim());
     document.querySelectorAll("[data-fa]").forEach(i=>H.fixed[+i.dataset.fa].amount=parseInt(i.value)||0);
     document.querySelectorAll("[data-fd]").forEach(i=>H.fixed[+i.dataset.fd].day=Math.min(31,Math.max(1,parseInt(i.value)||1)));
-    if($("#inc"))H.income=parseInt($("#inc").value)||0;if($("#fd"))H.food=parseInt($("#fd").value)||H.food;if($("#gd"))H.goods=parseInt($("#gd").value)||H.goods;if($("#eat"))H.eat=parseInt($("#eat").value)||H.eat;};
+    if($("#fd"))H.food=parseInt($("#fd").value)||H.food;if($("#gd"))H.goods=parseInt($("#gd").value)||H.goods;if($("#eat"))H.eat=parseInt($("#eat").value)||H.eat;};
   document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{grab();H.mode=+b.dataset.mode;if(!H.setup){H.food=H.mode===1?25000:40000;H.eat=H.mode===1?800:1500;H.goods=H.mode===1?3000:5000;}renderSetup(0);});
+  if($("#fd"))$("#fd").oninput=()=>{const v=parseInt($("#fd").value)||0;$("#perday").textContent=`1日あたり ${yen(v/30)} くらいが目安になります。`;};
   if($("#logout"))$("#logout").onclick=()=>ctx.signOut();
   bindBackup();
   bindInvite();
   if($("#back"))$("#back").onclick=()=>{grab();renderSetup(step-1);};
-  $("#next").onclick=()=>{grab();if(step<3)return renderSetup(step+1);H.setup=true;save("house");UI.tab="tonight";render();};
+  $("#next").onclick=()=>{grab();if(step<2)return renderSetup(step+1);H.setup=true;save("house");UI.tab="tonight";render();};
 }
 
 /* ---------- 起動 ---------- */
