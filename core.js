@@ -38,6 +38,7 @@ const S = {
   fridge:{items:[]}, shop:{items:[],stock:STOCK0.map((n,i)=>({id:"s"+i,name:n,low:false})),pantry:false},
   days:{map:{}}, money:{entries:[],treats:[],borrowed:0}
 };
+const DEFAULT_STATE = JSON.stringify(S);
 const UI = {tab:"tonight", alt:0, focus:[], me:null};
 let ctx={invite:"",signOut:()=>{},local:false};
 const DOCS=["house","fridge","shop","days","money"];
@@ -280,6 +281,21 @@ function bindBackup(){
       for(const k of DOCS)save(k);closeSheet();UI.tab="tonight";render();toast("読み込みました。");};};
 }
 
+function resetCard(){return `<div class="card"><b>すべてリセット</b><p class="muted">冷蔵庫・買い物・食費の記録・設定を全部消して、最初からやり直します。</p><button class="dangerline" id="rs1" style="width:100%">すべてリセット</button></div>`;}
+function bindReset(){
+  const b=$("#rs1");if(!b)return;
+  b.onclick=()=>{
+    sheet(`<h2>本当にリセットしますか？</h2><p>冷蔵庫・買い物リスト・食費の記録・ごちそう帳・設定が、すべて消えます。</p>${!solo()&&!ctx.local?`<p class="muted">2人で使っている場合、相手の画面からも消えます。</p>`:""}<p class="muted">残しておきたいときは、先に「データの控え」の「書き出す」で控えてください。</p><button class="dangerline" id="rs2" style="width:100%">次へ（もう一度確認します）</button>`);
+    $("#rs2").onclick=()=>{
+      sheet(`<h2>最後の確認</h2><p><b>元に戻せません。</b>すべて消して、最初からにします。</p><button class="danger" id="rs3" style="width:100%">すべて消す</button><button id="rs0" style="width:100%;margin-top:8px">やめる</button>`);
+      $("#rs0").onclick=closeSheet;
+      $("#rs3").onclick=()=>{const d=JSON.parse(DEFAULT_STATE);for(const k of DOCS){S[k]=d[k];save(k);}
+        if(ctx.local){S.house.mode=1;S.house.food=25000;S.house.eat=800;S.house.goods=3000;save("house");}
+        UI.tab="tonight";UI.alt=0;UI.focus=[];closeSheet();render();toast("リセットしました。最初の設定から始めます。");};
+    };
+  };
+}
+
 /* ---------- 最初の設定（約10分） ---------- */
 function renderSetup(step){
   const H=S.house;let h="";
@@ -293,6 +309,7 @@ function renderSetup(step){
   if(step===2)h=`<h2>3. 支払い日のお知らせ（なくてもOK）</h2><p class="muted">家賃などを入れておくと、支払い日の前日に「あしたは家賃の日」と出ます。いらなければ空のままで。</p>${H.fixed.map((f,i)=>`<div class="grid2" style="margin-bottom:8px"><label>${esc(f.name)}（円）<input inputmode="numeric" data-fa="${i}" value="${f.amount||""}"></label><label>毎月の日<input inputmode="numeric" data-fd="${i}" value="${f.day}"></label></div>`).join("")}
    <p class="note">通知はありません。夕方に開いて「今夜どうする？」を見てください。ホーム画面に追加しておくと開きやすいです。</p>${H.mode===2&&!ctx.local?inviteCard():""}`;
   h+=`<div class="row" style="margin-top:16px">${step>0?`<button id="back">戻る</button>`:""}<button class="primary" id="next" style="flex:1">${step<2?"次へ":"はじめる"}</button></div><p class="note">${step+1} / 3</p>`;
+  if(step===0&&H.setup)h+=`<div style="margin-top:40px">${resetCard()}</div>`;
   $("#app").innerHTML=h;
   const grab=()=>{document.querySelectorAll("[data-name]").forEach(i=>H.members[+i.dataset.name].name=i.value.trim());
     document.querySelectorAll("[data-fa]").forEach(i=>H.fixed[+i.dataset.fa].amount=parseInt(i.value)||0);
@@ -302,6 +319,7 @@ function renderSetup(step){
   if($("#fd"))$("#fd").oninput=()=>{const v=parseInt($("#fd").value)||0;$("#perday").textContent=`1日あたり ${yen(v/30)} くらいが目安になります。`;};
   if($("#logout"))$("#logout").onclick=()=>ctx.signOut();
   bindBackup();
+  bindReset();
   bindInvite();
   if($("#back"))$("#back").onclick=()=>{grab();renderSetup(step-1);};
   $("#next").onclick=()=>{grab();if(step<2)return renderSetup(step+1);H.setup=true;save("house");UI.tab="tonight";render();};
